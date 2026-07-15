@@ -1,0 +1,39 @@
+version: '3.8'
+
+services:
+  memory-vault-api:
+    image: python:3.11-slim
+    container_name: thenet-memory-vault
+    ports:
+      - "8005:8000"
+    environment:
+      - PYTHONUNBUFFERED=1
+      - DATABASE_URL=postgresql://postgres:secret@10.10.2.x:5432/thenet
+      - QDRANT_HOST=http://10.10.2.x:6333
+      - SYSTEM_1_LLM_HOST=http://10.10.2.x:11434
+    volumes:
+      - memory_vault_data:/app
+    working_dir: /app
+    # The command bypasses BuildKit restrictions by running git clone natively at runtime
+    command: >
+      sh -c "apt-get update && apt-get install -y git libpq-dev gcc python3-dev &&
+             rm -rf /app/* &&
+             git clone https://git.dragon/buildTeam/thenet-memory-vault.git . &&
+             pip install --no-cache-dir -e . &&
+             uvicorn src.main:app --host 0.0.0.0 --port 8000"
+    networks:
+      - thenet-mesh
+    deploy:
+      resources:
+        limits:
+          cpus: '2.0'
+          memory: 4G
+    restart: unless-stopped
+
+volumes:
+  memory_vault_data:
+
+networks:
+  thenet-mesh:
+    external: true
+    name: thenet-cluster-network
